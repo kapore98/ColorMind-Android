@@ -1,0 +1,357 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101827">
+<title>ColorMind Fighter</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#101827;
+ color:white;
+ font-family:Arial,sans-serif;
+ text-align:center;
+}
+h1{color:#38e8bd;margin:20px 5px}
+#info{
+ display:flex;
+ justify-content:space-around;
+ gap:10px;
+ padding:10px;
+}
+.health{
+ width:35vw;
+ max-width:250px;
+ height:18px;
+ background:#444;
+ border-radius:20px;
+ overflow:hidden;
+}
+.fill{height:100%;width:100%;background:#28d17c}
+canvas{
+ width:96%;
+ max-width:800px;
+ background:#182d48;
+ border:3px solid #38e8bd;
+ border-radius:12px;
+ touch-action:none;
+}
+#message{
+ color:#ffe078;
+ font-size:20px;
+ min-height:28px;
+}
+.controls{
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ gap:10px;
+ margin:15px;
+}
+button{
+ background:#087f70;
+ color:white;
+ border:0;
+ border-radius:14px;
+ padding:16px 20px;
+ font-size:19px;
+ font-weight:bold;
+ touch-action:none;
+}
+button:active{background:#20cfa9}
+</style>
+</head>
+
+<body>
+
+<h1>⚔️ ColorMind Fighter</h1>
+
+<div id="info">
+ <div>
+  أنت ❤️
+  <div class="health"><div id="hp1" class="fill"></div></div>
+ </div>
+ <div>
+  العدو 👹
+  <div class="health"><div id="hp2" class="fill"></div></div>
+ </div>
+</div>
+
+<canvas id="game" width="800" height="400"></canvas>
+
+<p id="message">قاتل خصمك واربح المعركة!</p>
+
+<div class="controls">
+ <button id="left">⬅️</button>
+ <button id="right">➡️</button>
+ <button id="attack">👊 هجوم</button>
+ <button id="jump">⬆️ قفز</button>
+</div>
+
+<button onclick="restart()">🔄 إعادة اللعب</button>
+
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let player,enemy,keys={};
+let gameOver=false;
+let attackTime=0;
+let enemyAttack=0;
+let last=0;
+
+function fighter(x,color){
+ return {
+  x:x,y:290,hp:100,color:color,
+  vy:0,jumping:false,face:1,
+  hit:false
+ };
+}
+
+function restart(){
+ player=fighter(150,"#22d3ee");
+ enemy=fighter(650,"#f05252");
+ enemy.face=-1;
+ keys={};
+ gameOver=false;
+ attackTime=0;
+ enemyAttack=1;
+
+ document.getElementById("message").textContent=
+ "قاتل خصمك واربح المعركة!";
+
+ updateHealth();
+}
+
+function updateHealth(){
+ document.getElementById("hp1").style.width=
+ player.hp+"%";
+ document.getElementById("hp2").style.width=
+ enemy.hp+"%";
+}
+
+function drawFighter(f){
+ // الجسم
+ ctx.fillStyle=f.color;
+ ctx.fillRect(f.x,f.y-70,45,70);
+
+ // الرأس
+ ctx.fillStyle="#ffe0bd";
+ ctx.beginPath();
+ ctx.arc(f.x+22,f.y-85,16,0,Math.PI*2);
+ ctx.fill();
+
+ // العين
+ ctx.fillStyle="#111";
+ ctx.fillRect(f.x+27,f.y-88,4,4);
+
+ // الذراع
+ ctx.strokeStyle=f.color;
+ ctx.lineWidth=10;
+ ctx.beginPath();
+ ctx.moveTo(f.x+22,f.y-55);
+ ctx.lineTo(f.x+22+f.face*22,f.y-45);
+ ctx.stroke();
+}
+
+function draw(){
+ ctx.clearRect(0,0,800,400);
+
+ // السماء
+ ctx.fillStyle="#182d48";
+ ctx.fillRect(0,0,800,400);
+
+ // الشمس
+ ctx.fillStyle="#ffe078";
+ ctx.globalAlpha=.25;
+ ctx.beginPath();
+ ctx.arc(400,100,75,0,Math.PI*2);
+ ctx.fill();
+ ctx.globalAlpha=1;
+
+ // الأرض
+ ctx.fillStyle="#27445a";
+ ctx.fillRect(0,350,800,50);
+
+ // خطوط الأرض
+ ctx.strokeStyle="#42647a";
+ ctx.lineWidth=2;
+ for(let i=0;i<800;i+=60){
+  ctx.beginPath();
+  ctx.moveTo(i,350);
+  ctx.lineTo(i+30,400);
+  ctx.stroke();
+ }
+
+ drawFighter(player);
+ drawFighter(enemy);
+
+ // تأثير الهجوم
+ if(attackTime>0){
+  ctx.font="40px Arial";
+  ctx.fillStyle="#ffe45e";
+  ctx.fillText("✴",
+   player.x+player.face*45,
+   player.y-45);
+ }
+}
+
+function update(dt){
+ if(gameOver)return;
+
+ const speed=230*dt;
+
+ if(keys.left)player.x-=speed;
+ if(keys.right)player.x+=speed;
+
+ player.x=Math.max(0,Math.min(755,player.x));
+
+ // القفز
+ player.y+=player.vy*dt;
+
+ if(player.y<290){
+  player.vy+=900*dt;
+ }else{
+  player.y=290;
+  player.vy=0;
+  player.jumping=false;
+ }
+
+ // الاتجاه
+ player.face=player.x<enemy.x?1:-1;
+ enemy.face=enemy.x<player.x?1:-1;
+
+ const distance=Math.abs(player.x-enemy.x);
+
+ // حركة العدو
+ if(distance>65){
+  enemy.x+=enemy.face*110*dt;
+ }
+
+ // هجوم اللاعب
+ if(attackTime>0){
+  attackTime-=dt;
+
+  if(distance<110&&!player.hit){
+   enemy.hp=Math.max(0,enemy.hp-12);
+   player.hit=true;
+   updateHealth();
+  }
+ }
+
+ if(attackTime<=0){
+  player.hit=false;
+ }
+
+ // هجوم العدو
+ enemyAttack-=dt;
+
+ if(distance<65&&enemyAttack<=0){
+  player.hp=Math.max(0,player.hp-8);
+  enemyAttack=1;
+  updateHealth();
+ }
+
+ // نتيجة المعركة
+ if(enemy.hp<=0){
+  gameOver=true;
+  document.getElementById("message").textContent=
+  "🏆 انتصرت! أنت بطل المعركة!";
+ }
+
+ if(player.hp<=0){
+  gameOver=true;
+  document.getElementById("message").textContent=
+  "💀 خسرت المعركة! حاول مرة أخرى.";
+ }
+}
+
+function loop(t){
+ let dt=Math.min((t-last)/1000||0,.04);
+ last=t;
+
+ update(dt);
+ draw();
+
+ requestAnimationFrame(loop);
+}
+
+function attack(){
+ if(!gameOver&&attackTime<=0){
+  attackTime=.25;
+  player.hit=false;
+ }
+}
+
+function jump(){
+ if(!gameOver&&!player.jumping){
+  player.vy=-430;
+  player.jumping=true;
+ }
+}
+
+// أزرار الهاتف
+function holdButton(id,key){
+ const b=document.getElementById(id);
+
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[key]=true;
+  b.setPointerCapture(e.pointerId);
+ });
+
+ b.addEventListener("pointerup",()=>{
+  keys[key]=false;
+ });
+
+ b.addEventListener("pointercancel",()=>{
+  keys[key]=false;
+ });
+
+ b.addEventListener("lostpointercapture",()=>{
+  keys[key]=false;
+ });
+}
+
+holdButton("left","left");
+holdButton("right","right");
+
+document.getElementById("attack")
+.addEventListener("pointerdown",attack);
+
+document.getElementById("jump")
+.addEventListener("pointerdown",jump);
+
+// لوحة مفاتيح الكمبيوتر
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowLeft"||e.key==="a")
+ keys.left=true;
+
+ if(e.key==="ArrowRight"||e.key==="d")
+ keys.right=true;
+
+ if((e.key===" "||e.key==="ArrowUp")&&!e.repeat)
+ jump();
+
+ if(e.key==="Enter"&&!e.repeat)
+ attack();
+});
+
+document.addEventListener("keyup",e=>{
+ if(e.key==="ArrowLeft"||e.key==="a")
+ keys.left=false;
+
+ if(e.key==="ArrowRight"||e.key==="d")
+ keys.right=false;
+});
+
+restart();
+requestAnimationFrame(loop);
+</script>
+
+</body>
+</html>
